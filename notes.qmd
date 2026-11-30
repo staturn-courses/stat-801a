@@ -147,6 +147,8 @@ format:
 
 11/30/26 -- Lab 10
 
+- [Regression](labs/lab10/STAT_801A_Lab10.qmd)
+
 12/7/26 -- Lab 11
 
 12/14/26 -- No lab

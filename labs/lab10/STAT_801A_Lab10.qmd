@@ -1,0 +1,397 @@
+---
+title: "STAT 801A Lab 10: Regression and Two-Way ANOVA"
+author: "Insert Name"
+date: today
+format: html
+editor: source
+---
+
+# Simple Linear Regression
+
+ANOVA compares the means of groups. Regression relates a numeric response to a numeric predictor. The simple linear regression model is
+
+$$y_i = \beta_0 + \beta_1 x_i + \varepsilon_i \qquad \varepsilon_i \sim N(0, \sigma^2)$$
+
+where $\beta_0$ is the intercept, the mean of $y$ when $x = 0$, and $\beta_1$ is the slope, the change in the mean of $y$ for each 1-unit increase in $x$.
+
+The fitted line is $\hat{y} = \hat{\beta}_0 + \hat{\beta}_1 x$.
+
+We pick the line that makes the sum of squared residuals, $\sum_i (y_i - \hat{y}_i)^2$, as small as possible. This is called least squares.
+
+## Example: Nitrogen Rate and Corn Yield
+
+An agronomist applied a different nitrogen rate to each of 20 plots, from 0 to 160 lb N/acre, with the rates randomly assigned to the plots. She recorded corn yield in bu/acre.
+
+```{r}
+nrate <- data.frame(
+  nitrogen = c(0, 9, 14, 27, 37, 44, 48, 61, 68, 78,
+               82, 95, 102, 110, 116, 130, 133, 146, 152, 160),
+  yield = c(109, 107, 122, 136, 122, 120, 144, 141, 161, 157,
+            155, 149, 175, 151, 167, 167, 177, 175, 184, 200))
+```
+
+```{r}
+library(ggplot2)
+
+ggplot(nrate, aes(x = nitrogen, y = yield)) +
+  geom_point() +
+  geom_smooth(method = "lm") +
+  labs(x = "Nitrogen (lb N/acre)", y = "Yield (bu/acre)")
+```
+
+Yield increases steadily with nitrogen, and a straight line fits well. The gray band is a 95% confidence interval for the mean yield at each nitrogen rate.
+
+## Fit the model
+
+```{r}
+fit <- lm(yield ~ nitrogen, data = nrate)
+summary(fit)
+```
+
+The fitted line is $\hat{y} = 111.91 + 0.484x$.
+
+- Intercept: The estimated mean yield with no nitrogen is 111.91 bu/acre.
+
+- Slope: Each additional lb N/acre increases mean yield by an estimated 0.484 bu/acre.
+
+- The t test for nitrogen tests $H_0: \beta_1 = 0$. Here $t = 11.29$ and $p < 0.001$, so yield is linearly related to nitrogen rate.
+
+- Residual standard error: $\hat{\sigma} = 9.34$ bu/acre, the typical distance of a plot from the line. It is $\sqrt{MS_E}$, with $n - 2 = 18$ degrees of freedom.
+
+- Multiple R-squared: $R^2 = 0.876$, so nitrogen rate explains 87.6% of the variation in yield.
+
+```{r}
+cor(nrate$nitrogen,nrate$yield)
+cor(nrate$nitrogen,nrate$yield)^2
+```
+
+## Confidence interval for the slope
+
+```{r}
+confint(fit)
+```
+
+We are 95% confident that each additional lb N/acre increases mean yield by between 0.394 and 0.575 bu/acre.
+
+## Check the assumptions
+
+Regression has the same assumptions as ANOVA: independent errors, normal errors and constant variance. It also assumes the relationship is linear.
+
+```{r}
+plot(fit, which = 1)
+plot(fit, which = 2)
+```
+
+In the residuals vs fitted plot, the residuals scatter around 0 with no curve and a similar spread across the fitted values, so linearity and constant variance look reasonable. In the Q-Q plot, the points stay close to the line.
+
+## Predictions with predict
+
+`predict` uses the fitted line to estimate yield at new nitrogen rates.
+
+```{r}
+new_n <- data.frame(nitrogen = c(50, 100, 150))
+
+predict(fit, newdata = new_n)
+```
+
+At 100 lb N/acre, the predicted yield is 160.3 bu/acre. The `interval` argument adds an interval around each prediction.
+
+```{r}
+predict(fit, newdata = new_n, interval = "confidence")
+predict(fit, newdata = new_n, interval = "prediction")
+```
+
+`fit` is the predicted value, and `lwr` and `upr` are the limits of the interval.
+
+- A confidence interval estimates the mean yield of all plots at that rate. At 100 lb N/acre, it is 155.6 to 165.1 bu/acre.
+
+- A prediction interval estimates the yield of a single new plot at that rate. At 100 lb N/acre, it is 140.2 to 180.5 bu/acre.
+
+The prediction interval is always wider. A single plot varies around the mean by about $\hat{\sigma}$, on top of the uncertainty in the line itself.
+
+Note: Only predict within the range of the data, 0 to 160 lb N/acre here. Predicting outside the range is called extrapolation. Corn yield levels off at high nitrogen rates, so the line would overpredict yield at 300 lb N/acre.
+
+------------------------------------------------------------------------
+
+# Quadratic Regression
+
+A straight line has the same slope everywhere. When the response levels off or peaks, adding a squared term lets the fitted line bend.
+
+$$y_i = \beta_0 + \beta_1 x_i + \beta_2 x_i^2 + \varepsilon_i$$
+
+## Example: A wider range of nitrogen rates
+
+In a second study, the agronomist applied rates from 0 to 300 lb N/acre to 20 plots, again with a different rate on each plot.
+
+```{r}
+nrate2 <- data.frame(
+  nitrogen = c(0, 17, 30, 45, 59, 77, 90, 108, 123, 139,
+               155, 179, 192, 202, 225, 239, 252, 273, 284, 300),
+  yield = c(90, 111, 128, 126, 145, 135, 160, 165, 173, 191,
+            173, 185, 198, 181, 191, 206, 194, 198, 203, 180))
+```
+
+Fit a straight line first and check the residuals.
+
+```{r}
+fit_lin <- lm(yield ~ nitrogen, data = nrate2)
+
+plot(fit_lin, which = 1)
+```
+
+The straight line explains 79.5% of the variation in yield, but the residuals form an arch. They are negative at low and high fitted values and positive in the middle, so the line misses a curve in the data.
+
+## Fit the quadratic model
+
+```{r}
+fit_quad <- lm(yield ~ nitrogen + I(nitrogen^2), data = nrate2)
+summary(fit_quad)
+```
+
+`I()` tells R to square nitrogen before fitting.
+
+The fitted curve is $\hat{y} = 95.70 + 0.826x - 0.0017x^2$.
+
+- The t test for `I(nitrogen^2)` tests $H_0: \beta_2 = 0$, whether the curve is needed. Here $t = -6.62$ and $p < 0.001$, so it is.
+
+- $R^2$ rises from 0.795 for the straight line to 0.943.
+
+```{r}
+ggplot(nrate2, aes(x = nitrogen, y = yield)) +
+  geom_point() +
+  geom_smooth(method = "lm", formula = y ~ x + I(x^2)) +
+  labs(x = "Nitrogen (lb N/acre)", y = "Yield (bu/acre)")
+
+plot(fit_quad, which = 1)
+```
+
+The curve follows the data, and the residuals no longer show an arch.
+
+`predict` works the same way as before. Give only the nitrogen rates, and R squares them itself.
+
+```{r}
+predict(fit_quad, newdata = data.frame(nitrogen = c(100, 200)),
+        interval = "confidence")
+```
+
+At 100 lb N/acre, the predicted mean yield is 161.3 bu/acre, with a 95% confidence interval of 155.7 to 166.8.
+
+## When to use a quadratic term
+
+- Use it when the residual plot for the straight line shows a curve and the squared term is significant. It suits responses that level off or peak, such as yield vs fertilizer or seeding rate.
+
+- Leave it out when the squared term is not significant, and keep the simpler straight line. For the first nitrogen study, adding a squared term gives $p = 0.657$, so the straight line is enough.
+
+- Do not extrapolate. Outside the range of the data, a parabola keeps bending, so it will eventually predict yield falling, whether or not that really happens.
+
+Note: Whenever the squared term is in the model, keep the linear term too.
+
+------------------------------------------------------------------------
+
+# Two-Way ANOVA
+
+A two-way ANOVA has two factors. In a factorial design, every level of one factor is combined with every level of the other. The model is
+
+$$y_{ijk} = \mu + \alpha_i + \beta_j + (\alpha\beta)_{ij} + \varepsilon_{ijk}$$
+
+where $\alpha_i$ is the effect of level $i$ of factor A, $\beta_j$ is the effect of level $j$ of factor B, and $(\alpha\beta)_{ij}$ is the interaction.
+
+There is an interaction when the effect of one factor depends on the level of the other. The ANOVA table has three F tests, one for each main effect and one for the interaction. Check the interaction first.
+
+- If the interaction is significant, compare the levels of one factor separately within each level of the other. These are called simple effects.
+
+- If the interaction is not significant, compare the main effect means.
+
+## Example: Fertilizer and Irrigation
+
+The agronomist compares three fertilizer treatments (control, manure and synthetic) on dryland and irrigated plots. The 6 combinations were randomly assigned to 24 plots, with 4 plots each, and corn yield was recorded in bu/acre.
+
+```{r}
+field <- data.frame(
+  fert = factor(rep(c("control", "manure", "synthetic"), each = 4, times = 2)),
+  irrigation = factor(rep(c("dryland", "irrigated"), each = 12)),
+  yield = c(128, 123, 117, 134, 133, 140, 142, 134, 137, 146, 143, 155,
+            149, 130, 140, 150, 164, 177, 168, 175, 177, 207, 186, 183))
+```
+
+`table` counts the plots in each combination.
+
+```{r}
+table(field$fert, field$irrigation)
+```
+
+Every combination has 4 plots, so the design is balanced.
+
+## Interaction plot
+
+An interaction plot shows the mean of each combination. Parallel lines mean no interaction.
+
+```{r}
+interaction.plot(x.factor = field$fert, trace.factor = field$irrigation,
+                 response = field$yield, xlab = "Fertilizer",
+                 ylab = "Mean yield (bu/acre)", trace.label = "Irrigation")
+```
+
+## Fit the model
+
+```{r}
+fit2 <- aov(yield ~ fert * irrigation, data = field)
+summary(fit2)
+```
+
+The assumptions were checked and look reasonable. The interaction is significant ($F = 5.04$, $p = 0.018$), so the effect of fertilizer depends on irrigation. Both main effects are also significant, but they average over fertilizer effects that differ between dryland and irrigated plots. So we look at simple effects instead.
+
+## Simple effects
+
+The `|` in `emmeans` compares the fertilizers separately within each irrigation level.
+
+```{r}
+library(emmeans)
+
+fert_by_irr <- emmeans(fit2, ~ fert | irrigation)
+fert_by_irr
+
+pairs(fert_by_irr)
+```
+
+The Tukey adjustment is applied separately within each irrigation level, for 3 comparisons each.
+
+On dryland plots, only synthetic differs from the control, by an estimated 19.75 bu/acre ($p = 0.010$). On irrigated plots, all three fertilizers differ. Manure beat the control by 28.75 bu/acre ($p < 0.001$), synthetic beat the control by 46.00 bu/acre ($p < 0.001$), and synthetic beat manure by 17.25 bu/acre ($p = 0.024$).
+
+------------------------------------------------------------------------
+
+# Unbalanced Data: Type I and Type III Sums of Squares
+
+Suppose hail destroyed 6 of the plots before harvest. Removing those rows leaves 18 plots.
+
+```{r}
+hail <- field[-c(7, 10, 12, 13, 14, 17), ]
+table(hail$fert, hail$irrigation)
+```
+
+The design is now unbalanced. Most control plots are dryland, and most synthetic plots are irrigated.
+
+With balanced data, the sums of squares for the two factors do not overlap. With unbalanced data they do, so there is more than one way to split up the variation.
+
+## Type I sums of squares
+
+Type I, or sequential, sums of squares adjust each term only for the terms listed before it in the formula. `summary` of an `aov` fit always gives Type I, so the order of the terms matters.
+
+```{r}
+fit_fi <- aov(yield ~ fert * irrigation, data = hail)
+summary(fit_fi)
+
+fit_if <- aov(yield ~ irrigation * fert, data = hail)
+summary(fit_if)
+```
+
+With fertilizer first, its sum of squares is 4863. With irrigation first, it drops to 2267. When fertilizer comes first, it gets credit for part of the irrigation effect, because the synthetic plots are mostly irrigated and the control plots are mostly dryland. The interaction sum of squares is 564.8 in both tables, because the interaction is last both times.
+
+## Type III sums of squares
+
+Type III, or partial, sums of squares adjust each term for all of the other terms, so the order does not matter. Use `Anova` from the `car` package with `type = 3`.
+
+```{r}
+library(car)
+
+fit3 <- aov(yield ~ fert * irrigation, data = hail,
+            contrasts = list(fert = "contr.sum", irrigation = "contr.sum"))
+Anova(fit3, type = 3)
+```
+
+`contrasts = list(fert = "contr.sum", irrigation = "contr.sum")` is needed to test the correct hypotheses. With R's default coding, the Type III test for fertilizer would only compare the fertilizers on dryland plots, the first level of irrigation. Sum-to-zero contrasts make it compare the fertilizers averaged over both irrigation levels, which is the main effect we want.
+
+Fertilizer's Type III sum of squares is 2312, close to its value when it came second in Type I. The interaction is still significant ($F = 4.19$, $p = 0.042$), and both main effects are significant.
+
+With balanced data, Type I and Type III give the same sums of squares, which is why the order did not matter in the balanced example. With unbalanced data, report Type III.
+
+# Practice Problems
+
+## Problem 1
+
+A dairy scientist records the average daily dry matter intake (kg/day) and milk yield (kg/day) of 15 cows.
+
+```{r}
+cows <- data.frame(
+  dmi = c(26.5, 23.5, 20.3, 20.4, 25.1, 22.3, 19.5, 27.2,
+          25.9, 25.6, 25.9, 21.5, 27.0, 25.3, 21.3),
+  milk = c(40.2, 40.1, 31.1, 32.6, 37.3, 30.5, 30.0, 42.2,
+           38.2, 42.0, 37.6, 34.7, 40.8, 42.9, 32.3))
+```
+
+\(a\) Make a scatterplot of milk yield against dry matter intake, with the regression line.
+
+```{r}
+
+```
+
+\(b\) Fit the model and write the fitted line. Interpret the slope.
+
+```{r}
+
+```
+
+\(c\) Is dry matter intake a significant predictor of milk yield at the 0.05 level? What percent of the variation in milk yield does it explain?
+
+\(d\) Give a 95% confidence interval for the slope.
+
+```{r}
+
+```
+
+\(e\) Check the assumptions with the residual plots.
+
+```{r}
+
+```
+
+\(f\) Use `predict` to estimate the mean milk yield of cows that eat 24 kg/day, with a 95% confidence interval.
+
+```{r}
+
+```
+
+------------------------------------------------------------------------
+
+## Problem 2
+
+A plant pathologist compared two wheat varieties and three fungicide programs (none, one spray and two sprays), with 4 plots per combination. Flooding destroyed 8 of the 24 plots before harvest, and yield was recorded in bu/acre on the remaining 16 plots. The assumptions have been checked and look reasonable.
+
+```{r}
+wheat <- data.frame(
+  variety = factor(rep(c("varA", "varB"), each = 8)),
+  fungicide = factor(c("none", "none", "none", "none", "one", "one", "one", "two",
+                       "none", "one", "one", "one", "two", "two", "two", "two")),
+  yield = c(61.1, 59.8, 60.7, 57.5, 60.1, 59.8, 61.4, 59.8,
+            73.1, 73.4, 72.9, 70.1, 73.9, 77.3, 69.9, 69.6))
+```
+
+\(a\) Use `table` to count the plots in each combination. Is the design balanced?
+
+```{r}
+
+```
+
+\(b\) Make an interaction plot with fungicide on the x-axis. Do the lines look parallel?
+
+```{r}
+
+```
+
+\(c\) Fit the model with fungicide first and print the Type I table. Then fit it with variety first. What happens to the sum of squares and p-value for fungicide?
+
+```{r}
+
+```
+
+\(d\) Fit the model with sum-to-zero contrasts and get the Type III table. Is the interaction significant at the 0.05 level? What about the main effects?
+
+```{r}
+
+```
+
+# Final Step
+
+Render your document. Click the Render button at the top of the editor, or press Ctrl + Shift + K.
+
+If the render fails, read the error message. It names the chunk that caused the problem. The most common causes are a missing closing parenthesis, or an object used before it was created.
