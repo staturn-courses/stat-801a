@@ -22,6 +22,13 @@ format:
     - [example1-agriculture.csv](notes/9-additional/example1-agriculture.csv)
     - [example2-bacteria.csv](notes/9-additional/example2-bacteria.csv)
 - [Randomized Complete Block Designs](notes/9-additional/rcbd.qmd)
+- Data visualizations
+    - [UNL Summer Research Slides](https://twiedrw.github.io/2026-UCARE-data-visualizations)
+    - [SC3L Data Visualization in R Workshop](https://twiedrw.github.io/R-data-visualizations)
+    - [ggplot2 Website](https://ggplot2.tidyverse.org/index.html)
+    - [ggplot2 Book](https://ggplot2-book.org)
+    - [R Graph Gallery](https://r-graph-gallery.com)
+    - [TidyTuesday](https://github.com/rfordatascience/tidytuesday)
 
 8 -- Regression
 
