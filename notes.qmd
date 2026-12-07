@@ -158,6 +158,8 @@ format:
 
 12/7/26 -- Lab 11
 
+- [RCBD and Data Visualization](labs/lab11/STAT_801A_Lab10.qmd)
+
 12/14/26 -- No lab
 
 :::
